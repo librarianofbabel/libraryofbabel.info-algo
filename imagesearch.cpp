@@ -74,11 +74,11 @@ boost::multiprecision::mpz_int load_mpzint_from_file(const char *fname)
 
 int main()
 {
-  boost::multiprecision::mpz_int ainverse = load_mpzint_from_file("ainverse.txt");
-  boost::multiprecision::mpz_int m = load_mpzint_from_file("m.txt");
-  boost::multiprecision::mpz_int c = load_mpzint_from_file("c.txt");
-  boost::multiprecision::mpz_int maskone = load_mpzint_from_file("maskone.txt");
-  boost::multiprecision::mpz_int masktwo = load_mpzint_from_file("masktwo.txt");
+  const boost::multiprecision::mpz_int ainverse = load_mpzint_from_file("ainverse.txt");
+  const boost::multiprecision::mpz_int m = load_mpzint_from_file("m.txt");
+  const boost::multiprecision::mpz_int c = load_mpzint_from_file("c.txt");
+  const boost::multiprecision::mpz_int maskone = load_mpzint_from_file("maskone.txt");
+  const boost::multiprecision::mpz_int masktwo = load_mpzint_from_file("masktwo.txt");
 
   cgicc::Cgicc cgi;
   std::string filename;
