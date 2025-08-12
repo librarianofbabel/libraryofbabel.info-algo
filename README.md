@@ -11,45 +11,27 @@ You'll need several libraries installed if you want this code to work as it's wr
 
 There's a lot to read through but basically it boils down to these lines:
 
-*pointer = (a*(*pointer)+c)%m;   
-
-*pointer ^= (*pointer >> 1098239);
-
-*pointer ^=((*pointer%maskone) << 698879);
-
-*pointer ^=((*pointer%masktwo) << 1497599);
-
-*pointer ^=(*pointer >> 1797118);
-
-
+    *pointer = (a * (*pointer) + c) % m;
+    *pointer ^= (*pointer >> 1098239);
+    *pointer ^= ((*pointer % maskone) << 698879);
+    *pointer ^= ((*pointer % masktwo) << 1497599);
+    *pointer ^= (*pointer >> 1797118);
 
 and the inversion:
 
-*pointer ^=(*pointer >> 1797118);
-
-*revp = *pointer^((*pointer % masktwo) << 1497599);
-
-*pointer = *pointer^((*revp % masktwo) << 1497599);
-
-*revp = *pointer^((*pointer % maskone) << 698879);
-
-*revp = *pointer^((*revp %maskone) << 698879);
-
-*revp = *pointer^((*revp %maskone) << 698879);
-
-*revp = *pointer^((*revp %maskone) << 698879);
-
-*pointer = *pointer^((*revp %maskone) << 698879);
-
-*revp = *pointer^(*pointer >> 1098239);
-
-*revp = *pointer^(*revp >> 1098239);
-
-*pointer = *pointer^(*revp >> 1098239);
-
-*pointer = (ainverse*(*pointer-c))%m;
-
-if (*pointer<0) {*pointer += m;}
+    *pointer ^= (*pointer >> 1797118);
+    *revp = *pointer ^ ((*pointer % masktwo) << 1497599);
+    *pointer ^= ((*revp % masktwo) << 1497599);
+    *revp = *pointer ^ ((*pointer % maskone) << 698879);
+    *revp = *pointer ^ ((*revp % maskone) << 698879);
+    *revp = *pointer ^ ((*revp % maskone) << 698879);
+    *revp = *pointer ^ ((*revp % maskone) << 698879);
+    *pointer ^= ((*revp % maskone) << 698879);
+    *revp = *pointer ^ (*pointer >> 1098239);
+    *revp = *pointer ^ (*revp >> 1098239);
+    *pointer ^= (*revp >> 1098239);
+    *pointer = (ainverse * (*pointer - c)) % m;
+    if (*pointer < 0) { *pointer += m; }
 
 This is a combination of a linear congruential generator and a mersenne twister (sort of) if you want to read more about them.
 
@@ -57,9 +39,8 @@ Of course, the code here can only be copy-pasted if you are dealing with a permu
 
 For the LCG:
 
-next = (a(x) + c) % m
-
-x = ainverse(next-c) % m
+    next = (a(x) + c) % m
+    x = ainverse(next - c) % m
 
 m should be a number greater than the total number of possible permutations in your set (wolfram alpha is useful for figuring this out: https://www.wolframalpha.com). It should not be a power of the same base as your permutation set (i.e. if you are permuting a set of 32 elements, do not make m a power of 2).
 
@@ -75,47 +56,34 @@ ainverse needs to be found using the Extended Euclidean algorithm. I have upload
 
 The bit-shifting operations are a little trickier to invert. I start with this:
 
-unsigned int temper(unsigned int x)
+    unsigned int temper(unsigned int x)
+    {
+       x ^= (x >> 11);
+       x ^= (x << 7) & 0x9D2C5680;
+       x ^= (x << 15) & 0xEFC60000;
+       x ^= (x >> 18);
+       return x;
+    }
 
-   {
-   x ^= (x >> 11);
-   
-   x ^= (x << 7) & 0x9D2C5680;
-   
-   x ^= (x << 15) & 0xEFC60000;
-   
-   x ^= (x >> 18);
-   
-   return x;
-   }
 The inversion function is:
 
-unsigned int detemper(unsigned int x)
-   {
-   x ^= (x >> 18);
-   
-   x ^= (x << 15) & 0xEFC60000;
-   
-   x ^= (x << 7) & 0x1680;
-   
-   x ^= (x << 7) & 0xC4000;
-   
-   x ^= (x << 7) & 0xD200000;
-   
-   x ^= (x << 7) & 0x90000000;
-   
-   x ^= (x >> 11) & 0xFFC00000;
-   
-   x ^= (x >> 11) & 0x3FF800;
-   
-   x ^= (x >> 11) & 0x7FF;
-
-   return x;
-   }
+    unsigned int detemper(unsigned int x)
+    {
+      x ^= (x >> 18);
+      x ^= (x << 15) & 0xEFC60000;
+      x ^= (x << 7) & 0x1680;
+      x ^= (x << 7) & 0xC4000;
+      x ^= (x << 7) & 0xD200000;
+      x ^= (x << 7) & 0x90000000;
+      x ^= (x >> 11) & 0xFFC00000;
+      x ^= (x >> 11) & 0x3FF800;
+      x ^= (x >> 11) & 0x7FF;
+      return x;
+    }
 
 I think these are the values for a 32-bit implementation, so take your value for m, convert it to a power of 2 (round the exponent up) and pick proportional values for each of the integers above, so:
 
-m = 2^e
+    m = 2^e
 
 (11/32)*e would be the number of bits to shift in your first operation, etc.
 
