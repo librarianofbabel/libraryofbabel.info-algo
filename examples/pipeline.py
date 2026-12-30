@@ -28,7 +28,7 @@ def receipt(cell, digits):
     }).encode("utf-8")
 
 
-def restore(db, cell, public, raw):
+def restore(db, cell, public, raw, *, api_port=None):
     doc = json.loads(raw)
     if not isinstance(doc, dict) or not isinstance(doc.get("points"), list):
         raise ValueError("missing points")
@@ -40,12 +40,12 @@ def restore(db, cell, public, raw):
         raise ValueError("receipt mismatch")
     digest = hashlib.sha256(digits).hexdigest()
     signed = archive.get(db, cell, digest, public)
-    if signed != digits or ipfs.get(doc["cid"]) != signed:
+    if signed != digits or ipfs.get(doc["cid"], api_port=api_port) != signed:
         raise ValueError("archive, geometry and IPFS disagree")
     return signed
 
 
-def ingest(db, cell, key, html):
+def ingest(db, cell, key, html, *, api_port=None):
     digits = extract(html)
     raw = receipt(cell, digits)
     public = key.public_key()
@@ -58,30 +58,36 @@ def ingest(db, cell, key, html):
         # A previous run may have committed SQLite before Kubo failed.
         if archive.get(db, cell, digest, public) != digits:
             raise ValueError("conflicting archive entry") from exc
-    ipfs.put(digits)
-    if restore(db, cell, public, raw) != digits:
+    ipfs.put(digits, api_port=api_port)
+    if restore(db, cell, public, raw, api_port=api_port) != digits:
         raise ValueError("input reconstruction failed")
     return raw
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--api-port", type=int,
+                        help="use live Kubo RPC on 127.0.0.1 at this port (default offline)")
     parser.add_argument("database", type=Path)
     parser.add_argument("cell", nargs=3, type=int, metavar="COORD")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("ingest").add_argument("private_pem", type=Path)
     commands.add_parser("restore").add_argument("public_pem", type=Path)
     args = parser.parse_args()
+    if args.api_port is not None and not 1 <= args.api_port <= 65535:
+        parser.error("invalid Kubo RPC port")
     if args.command == "ingest":
         key = serialization.load_pem_private_key(args.private_pem.read_bytes(), password=None)
         if not isinstance(key, Ed25519PrivateKey):
             parser.error("expected Ed25519 private key")
-        output = ingest(args.database, args.cell, key, sys.stdin.buffer.read().decode())
+        output = ingest(args.database, args.cell, key, sys.stdin.buffer.read().decode(),
+                        api_port=args.api_port)
     else:
         public = serialization.load_pem_public_key(args.public_pem.read_bytes())
         if not isinstance(public, Ed25519PublicKey):
             parser.error("expected Ed25519 public key")
-        output = restore(args.database, args.cell, public, sys.stdin.buffer.read())
+        output = restore(args.database, args.cell, public, sys.stdin.buffer.read(),
+                         api_port=args.api_port)
     sys.stdout.buffer.write(output)
 
 

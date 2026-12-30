@@ -6,7 +6,7 @@ public key, the SQLite archive and a pinned local IPFS block. The output
 is the exact decimal location with no trailing newline. It does not
 regenerate the image or authenticate the source of the CGI response.
 
-## Run locally
+## Run offline (default)
 
 Use Python 3.12 with the external [CASSIOPIA/3.0 reference SDK](nexus27/README.md)
 and cryptography installed, Kubo on PATH and OpenSSL. The SDK is not
@@ -35,6 +35,40 @@ python3 nexus27/babel_location.py < "$work/result.html" | cmp - "$work/location.
 Keep the Kubo repository offline without a running daemon. Starting a
 networked daemon could expose stored blocks. The receipt itself reveals
 the location. Neither the receipt nor the database is encrypted.
+
+## Live IPFS with two peers
+
+Pass the local Kubo RPC port before the database argument to use a
+running daemon. Use the API port, not the gateway or swarm port. Only
+loopback RPC is supported. Each machine runs its own Kubo daemon.
+A networked daemon may advertise or serve the location to other peers.
+Use only data you intend to share.
+
+On the sender, with the same key and response setup as above and a
+separate running Kubo repository, run the following.
+
+```sh
+python3 pipeline.py --api-port 5001 sender.db 48 48 5 ingest "$work/private.pem" \
+    < "$work/result.html" > receipt.json
+```
+
+Give the receiver the unchanged receipt, a consistent snapshot of the
+closed sender.db, and an independently trusted public key. Keep the
+private key on the sender. The archive contains the location too, so
+use a dedicated database for this exchange. No Kubo repository is copied.
+Connect the receiver to the sender's reachable swarm multiaddress,
+including its peer ID. Use the receiver's own RPC port here.
+
+```sh
+ipfs --api=/ip4/127.0.0.1/tcp/5001 swarm connect "$SENDER_MULTIADDR"
+python3 pipeline.py --api-port 5001 receiver.db 48 48 5 restore public.pem \
+    < receipt.json > restored.txt
+```
+
+Restore requires a successful Kubo read even when the signed archive is
+available. To retain the block on the receiver, pin the verified receipt
+CID with `ipfs pin add` on that node. A read alone can leave it eligible
+for garbage collection.
 
 ## Verification and retries
 
@@ -66,4 +100,16 @@ temporary Kubo repository and checks the pin and separate CLI processes.
 ```sh
 for dir in nexus27 ipfs babel5d; do python3 -m unittest discover -s "$dir"; done
 BABEL_CGI_RESULT="$work/result.html" python3 -m unittest test_pipeline
+```
+
+For a live integration run, set BABEL_LIVE_CGI to the saved response.
+This test uses Kubo 0.32.1 and creates two temporary repositories with
+different peer IDs, loopback-only listeners and no bootstrap peers,
+mDNS or DHT routing. It checks that the block starts absent, measures
+the exact Bitswap bytes received, pins the result and repeats restore
+after shutting down the sender. Both nodes run on one host. The test
+does not use public gateways or test public network reachability.
+
+```sh
+BABEL_LIVE_CGI="$work/result.html" python3 -m unittest -v test_live
 ```

@@ -10,30 +10,35 @@ LIMIT = 1 << 20
 
 def cid_for(data):
     if not data.isdigit() or len(data) > LIMIT or data.startswith(b"0") and len(data) > 1:
-        raise ValueError("expected 1–1048576 canonical decimal bytes without a newline")
+        raise ValueError("expected 1â€“1048576 canonical decimal bytes without a newline")
     # CIDv1, raw codec, sha2-256, 32-byte digest. Each varint fits one byte.
     payload = bytes([1, 0x55, 0x12, 32]) + hashlib.sha256(data).digest()
     return "b" + base64.b32encode(payload).decode("ascii").lower().rstrip("=")
 
 
-def kubo(*args, data=b""):
-    return subprocess.run(["ipfs", "--offline", "block", *args], input=data,
+def kubo(*args, data=b"", api_port=None):
+    target = "--offline"
+    if api_port is not None:
+        if type(api_port) is not int or not 1 <= api_port <= 65535:
+            raise ValueError("invalid Kubo RPC port")
+        target = f"--api=/ip4/127.0.0.1/tcp/{api_port}"
+    return subprocess.run(["ipfs", target, "block", *args], input=data,
                           stdout=subprocess.PIPE, check=True, timeout=60).stdout
 
 
-def put(data):
+def put(data, *, api_port=None):
     expected = cid_for(data)
     actual = kubo("put", "--cid-codec=raw", "--mhtype=sha2-256", "--pin",
-                  data=data).decode("ascii").strip()
+                  data=data, api_port=api_port).decode("ascii").strip()
     if actual != expected:
         raise ValueError("unexpected CID from Kubo")
     return actual
 
 
-def get(cid):
+def get(cid, *, api_port=None):
     if len(cid) != 59 or not cid.startswith("bafkrei") or not cid.isalnum():
         raise ValueError("expected a base32 raw SHA-256 CIDv1")
-    data = kubo("get", cid)
+    data = kubo("get", cid, api_port=api_port)
     if cid_for(data) != cid:
         raise ValueError("location does not match requested CID")
     return data
