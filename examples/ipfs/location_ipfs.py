@@ -10,19 +10,48 @@ LIMIT = 1 << 20
 
 def cid_for(data):
     if not data.isdigit() or len(data) > LIMIT or data.startswith(b"0") and len(data) > 1:
-        raise ValueError("expected 1â€“1048576 canonical decimal bytes without a newline")
+        raise ValueError("expected 1Ã¢â‚¬â€œ1048576 canonical decimal bytes without a newline")
     # CIDv1, raw codec, sha2-256, 32-byte digest. Each varint fits one byte.
     payload = bytes([1, 0x55, 0x12, 32]) + hashlib.sha256(data).digest()
     return "b" + base64.b32encode(payload).decode("ascii").lower().rstrip("=")
 
 
-def kubo(*args, data=b"", api_port=None):
+def target_for(api_port):
     target = "--offline"
     if api_port is not None:
         if type(api_port) is not int or not 1 <= api_port <= 65535:
             raise ValueError("invalid Kubo RPC port")
         target = f"--api=/ip4/127.0.0.1/tcp/{api_port}"
-    return subprocess.run(["ipfs", target, "block", *args], input=data,
+    return target
+
+
+def ensure_direct(api_port, address):
+    """Dial a trusted peer if necessary and verify the actual connection."""
+    route, sep, peer = address.rpartition("/p2p/")
+    if (api_port is None or not sep or not route.startswith("/")
+            or "/p2p-circuit" in route or not peer.isascii() or not peer.isalnum()):
+        raise ValueError("supply a live API port and direct /.../p2p/PEER address")
+    cmd = ["ipfs", target_for(api_port), "--timeout=12s", "swarm"]
+
+    def connected():
+        peers = subprocess.check_output(cmd + ["peers"], timeout=15).decode()
+        return any(line.endswith("/p2p/" + peer) and "/p2p-circuit" not in line
+                   for line in peers.splitlines())
+
+    try:
+        if connected():
+            return
+        subprocess.check_output(cmd + ["connect", address], timeout=15)
+        if connected():
+            return
+    except subprocess.SubprocessError as exc:
+        raise ConnectionError("direct dial failed. Check the peer's swarm listener "
+                              "or dial this node from the reachable side") from exc
+    raise ConnectionError("no direct path confirmed. A relay alone may not carry Bitswap")
+
+
+def kubo(*args, data=b"", api_port=None):
+    return subprocess.run(["ipfs", target_for(api_port), "block", *args], input=data,
                           stdout=subprocess.PIPE, check=True, timeout=60).stdout
 
 

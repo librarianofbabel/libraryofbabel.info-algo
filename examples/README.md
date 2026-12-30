@@ -60,10 +60,24 @@ Connect the receiver to the sender's reachable swarm multiaddress,
 including its peer ID. Use the receiver's own RPC port here.
 
 ```sh
-ipfs --api=/ip4/127.0.0.1/tcp/5001 swarm connect "$SENDER_MULTIADDR"
-python3 pipeline.py --api-port 5001 receiver.db 48 48 5 restore public.pem \
+python3 pipeline.py --api-port 5001 receiver.db 48 48 5 restore public.pem --direct-peer "$SENDER_MULTIADDR" \
     < receipt.json > restored.txt
 ```
+
+Use a trusted direct address such as
+`/ip4/192.0.2.2/tcp/80/ws/p2p/PEER_ID` with real values substituted.
+The optional --direct-peer flag checks for a non-circuit connection to
+that peer, dials if necessary and checks again before fetching. It does
+not constrain Bitswap to a particular source. Use peer ledgers for that
+evidence. Omit the flag for ordinary discovery or offline recovery.
+
+A successful swarm connect can still leave only a limited relay path.
+For relay-only failures, use a reachable swarm listener and an isolated
+receiver with relay transport disabled. On a new, stopped test repository
+set `ipfs config --json Swarm.Transports.Network.Relay false` and
+`ipfs config --json Swarm.RelayClient.Enabled false` before daemon
+startup. Keep public DHT routing enabled. Never expose RPC for this.
+See the [cross-ISP test](PUBLIC-IPFS.md#cross-isp-validation).
 
 Restore requires a successful Kubo read even when the signed archive is
 available. To retain the block on the receiver, pin the verified receipt

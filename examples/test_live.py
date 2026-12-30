@@ -54,9 +54,9 @@ class Node:
         stats = json.loads(self.run("--enc=json", "stats", "bitswap"))
         return stats["DataReceived"]
 
-    def pipeline(self, command, pem, data):
+    def pipeline(self, command, pem, data, *extra):
         cmd = [sys.executable, "-B", p.__file__, "--api-port", self.port,
-               self.root / "archive.db", "48", "48", "5", command, pem]
+               self.root / "archive.db", "48", "48", "5", command, pem, *extra]
         return subprocess.check_output(cmd, input=data, env=self.env, timeout=90)
 
     def stop(self):
@@ -99,10 +99,9 @@ class LiveTest(unittest.TestCase):
         shutil.copyfile(sender.root / "archive.db", receiver.root / "archive.db")
         self.assertFalse(receiver.run("swarm", "peers").strip())
         self.assertNotIn(cid.encode(), receiver.run("refs", "local").splitlines())
-        receiver.run("swarm", "connect", sender.addr)
-        self.assertIn(sender.peer.encode(), receiver.run("swarm", "peers"))
         before = receiver.received()
-        restored = receiver.pipeline("restore", public, raw)
+        restored = receiver.pipeline("restore", public, raw, "--direct-peer", sender.addr)
+        self.assertIn(sender.peer.encode(), receiver.run("swarm", "peers"))
         self.assertEqual(restored, p.extract(html.decode()))
         self.assertIn(cid.encode(), receiver.run("refs", "local").splitlines())
         received = receiver.received() - before

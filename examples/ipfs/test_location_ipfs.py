@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from location_ipfs import LIMIT, cid_for, get, put
+from location_ipfs import LIMIT, cid_for, ensure_direct, get, put
 
 
 class TestLocation(unittest.TestCase):
@@ -23,3 +23,26 @@ class TestLocation(unittest.TestCase):
         kubo.return_value = cid_for(b"124").encode()
         with self.assertRaises(ValueError):
             put(b"123")
+
+    @patch("location_ipfs.subprocess.check_output")
+    def test_relay_only_after_successful_dial(self, run):
+        relay = b"/ip4/192.0.2.1/tcp/4001/p2p/r/p2p-circuit/p2p/target"
+        run.side_effect = [relay, b"success", relay]
+        with self.assertRaisesRegex(ConnectionError, "no direct path"):
+            ensure_direct(5001, "/ip4/192.0.2.2/tcp/80/ws/p2p/target")
+        self.assertEqual(run.call_count, 3)
+
+    @patch("location_ipfs.subprocess.check_output")
+    def test_existing_direct_peer(self, run):
+        run.return_value = b"/ip4/192.0.2.2/tcp/80/ws/p2p/target"
+        ensure_direct(5001, run.return_value.decode())
+        run.assert_called_once()
+
+    @patch("location_ipfs.subprocess.check_output")
+    def test_reject_invalid_direct_target(self, run):
+        for port, addr in ((None, "/ip4/192.0.2.2/tcp/80/ws/p2p/target"),
+                           (5001, "/p2p/r/p2p-circuit/p2p/target"),
+                           (5001, "--help")):
+            with self.assertRaises(ValueError):
+                ensure_direct(port, addr)
+        run.assert_not_called()

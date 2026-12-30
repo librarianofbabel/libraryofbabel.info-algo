@@ -10,7 +10,7 @@ the public swarm in DHT client mode with mDNS disabled.
 
 | Check | Observation |
 | --- | --- |
-| Input | Saved imagesearch.cpp response for a generated black 640 × 416 PPM |
+| Input | Saved imagesearch.cpp response for a generated black 640 Ã— 416 PPM |
 | Signed cube cell | (48, 48, 5) |
 | Geometry | 25,310 ordered points |
 | Public provider lookup on MAX | Returned TED's peer ID before direct connection |
@@ -64,3 +64,40 @@ restore and `ipfs swarm peers` during transfer. Check the sender's
 Pin the CID on the receiver, stop both test daemons and rerun restore
 without --api-port, using the receiver's original IPFS_PATH.
 Compare the output with the live result and the source digest.
+
+## Cross-ISP validation
+
+On 2026-12-30 UTC a separate run used two public networks. Apex1
+(Data Room, AS19624) signed and served the location. TED (T-Mobile USA,
+AS21928) verified and restored it. Each host independently reported its
+egress network through ipinfo.io/org. Kubo 0.32.1 ran on both hosts.
+
+1. TED reran the local CGI with the generated black PPM. Apex1 verified
+   the expected digest before signing the 961,760 digits at (48, 48, 5).
+   It pinned the raw block in a fresh Kubernetes pod. The signer used
+   a temporary loopback port forward to the pod's local RPC endpoint.
+2. TED received the 25,310-point receipt, closed database and public
+   verification key over authenticated SSH. SHA-256 checks matched on
+   all three files. No private key or blockstore was copied.
+3. The public provider lookup returned both an older provider record
+   and Apex1. The first TCP listener timed out. An apparent successful
+   swarm dial showed only a circuit connection. The new --direct-peer
+   check rejected it before waiting for a block.
+4. The receiver restarted with relay transport and relay client disabled.
+   Apex1 exposed a temporary WebSocket swarm listener behind an HTTP
+   reverse proxy. The receiver used its public IPv4 multiaddress with
+   TCP port 80, ws and the expected peer ID. This was a libp2p connection,
+   not an HTTP gateway download. The prior test connection was disconnected
+   before invoking restore so the pipeline performed the dial itself.
+5. TED started with the CID absent and zero received blocks. Its Bitswap
+   counters increased by exactly one block and 961,760 bytes. Apex1's
+   ledger for TED showed one exchange and 961,760 bytes sent. The live
+   output matched the original digits byte for byte and had the SHA-256
+   and CID listed above.
+6. TED pinned the result. After removing the Apex1 pod and public routes
+   and stopping TED's daemon, offline restore matched both the live output
+   and the original. The temporary endpoint is no longer available.
+
+This resolves the observed timeout by establishing a direct public path.
+It does not demonstrate bulk transfer over a limited circuit relay.
+See the [libp2p discussion of relay limits](https://github.com/libp2p/docs/issues/387).

@@ -28,7 +28,7 @@ def receipt(cell, digits):
     }).encode("utf-8")
 
 
-def restore(db, cell, public, raw, *, api_port=None):
+def restore(db, cell, public, raw, *, api_port=None, direct_peer=None):
     doc = json.loads(raw)
     if not isinstance(doc, dict) or not isinstance(doc.get("points"), list):
         raise ValueError("missing points")
@@ -40,7 +40,11 @@ def restore(db, cell, public, raw, *, api_port=None):
         raise ValueError("receipt mismatch")
     digest = hashlib.sha256(digits).hexdigest()
     signed = archive.get(db, cell, digest, public)
-    if signed != digits or ipfs.get(doc["cid"], api_port=api_port) != signed:
+    if signed != digits:
+        raise ValueError("signed location differs from geometry")
+    if direct_peer is not None:
+        ipfs.ensure_direct(api_port, direct_peer)
+    if ipfs.get(doc["cid"], api_port=api_port) != signed:
         raise ValueError("archive, geometry and IPFS disagree")
     return signed
 
@@ -72,7 +76,9 @@ def main():
     parser.add_argument("cell", nargs=3, type=int, metavar="COORD")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("ingest").add_argument("private_pem", type=Path)
-    commands.add_parser("restore").add_argument("public_pem", type=Path)
+    read = commands.add_parser("restore")
+    read.add_argument("public_pem", type=Path)
+    read.add_argument("--direct-peer", help="trusted direct swarm multiaddress ending in /p2p/ID")
     args = parser.parse_args()
     if args.api_port is not None and not 1 <= args.api_port <= 65535:
         parser.error("invalid Kubo RPC port")
@@ -87,7 +93,7 @@ def main():
         if not isinstance(public, Ed25519PublicKey):
             parser.error("expected Ed25519 public key")
         output = restore(args.database, args.cell, public, sys.stdin.buffer.read(),
-                         api_port=args.api_port)
+                         api_port=args.api_port, direct_peer=args.direct_peer)
     sys.stdout.buffer.write(output)
 
 
