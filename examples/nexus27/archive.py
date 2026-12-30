@@ -11,7 +11,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey, Ed25519PublicKey,
 )
 
-from babel_location import Engine, authorization, cas, extract, jcs_dumps, round_trip
+if __package__:
+    from .babel_location import Engine, authorization, cas, extract, jcs_dumps, round_trip
+else:
+    from babel_location import Engine, authorization, cas, extract, jcs_dumps, round_trip
 
 
 def address(cell, digest, public):
