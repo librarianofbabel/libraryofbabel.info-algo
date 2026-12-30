@@ -1,14 +1,25 @@
 """Local Nexus-27 CAS/SIO/PIA 5D example for imagesearch.cpp."""
-import hashlib
+import os
 import sys
 from html.parser import HTMLParser
+from importlib.util import find_spec
 
-import cassiopia as cas
-from cassiopia._jcs import serialize_jcs as jcs_dumps
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-Engine = cas.CassiopiaEngineV3
-Node = cas.SemanticNodeV3
+BACKEND = os.getenv("BABEL_RECEIPT_BACKEND")
+if BACKEND is None:
+    BACKEND = "v3" if find_spec("cassiopia") else "public"
+if BACKEND == "public":
+    import babelia_receipts as sdk
+elif BACKEND == "v3":
+    if __package__:
+        from . import v3_adapter as sdk
+    else:
+        import v3_adapter as sdk
+else:
+    raise ValueError("BABEL_RECEIPT_BACKEND must be public or v3")
+
+jcs_dumps = sdk.jcs_dumps
 
 
 class Result(HTMLParser):
@@ -36,40 +47,26 @@ def extract(html):
     return value.encode("ascii")
 
 
-def authorization(public_key):
-    policy = cas.KeyAuthorizationPolicy()
-    policy.grant_key("local", public_key, ["babelia"], ["lookup"],
-                     min_protocol_version=3, allowed_algs=["ed25519"])
-    return policy
+def verify(text, public, cell, guard=None):
+    if guard is None:
+        guard = sdk.ReplayGuard()
+    return sdk.verify(text, public, cell=cell, guard=guard)
 
 
 def round_trip(html, *, key=None, cell=None, counter=1):
     if key is None:
         key = Ed25519PrivateKey.generate()
     digits = extract(html)
-    location = Node.new_bin("location", "observation", [], digits)
-    root = Node.new_utf8("request", "invariant", ["location"], jcs_dumps({
-        "cell": cell,
-        "format": "babelia-decimal-v1",
-        "sha256": hashlib.sha256(digits).hexdigest(),
-    }))
-    store = cas.SemanticOrbitStoreV3()
-    pcid = store.register_graph([location, root])
-    seeds = ("request",)
-    state = cas.PromptStateV3(pcid, seeds, seeds, (), "lookup", "babelia",
-                              "closure", store.expand_closure(pcid, seeds))
-    policy = authorization(key.public_key())
-    if state.subgraph["location"].content_bytes != digits:
-        raise ValueError("location changed before signing")
-    wire, _ = Engine.seal_v3(state, store, policy, [10000], True, "nexus27",
-                             counter, counter, "local", key)
-    bundle = Engine.export_bundle_v3(wire, store)
-    guard = cas.CausalReplayGuard()
-    verified, _ = Engine.verify_bundle(bundle, policy, guard, min_protocol_version=3)
-    restored = verified.subgraph["location"].content_bytes
-    if verified != state or restored != digits:
+    public = key.public_key()
+    if BACKEND == "v3":
+        restored, text, guard = sdk.sign(digits, key, cell, counter)
+    else:
+        guard = sdk.ReplayGuard()
+        text = sdk.seal(digits, key, cell=cell, counter=counter)
+        restored = verify(text, public, cell, guard)
+    if restored != digits:
         raise ValueError("location reconstruction failed")
-    return restored, bundle, policy, guard
+    return restored, text, public, guard
 
 
 if __name__ == "__main__":

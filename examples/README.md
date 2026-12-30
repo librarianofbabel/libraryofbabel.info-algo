@@ -8,9 +8,11 @@ regenerate the image or authenticate the source of the CGI response.
 
 ## Run offline (default)
 
-Use Python 3.12 with the external [CASSIOPIA/3.0 reference SDK](nexus27/README.md)
-and cryptography installed, Kubo on PATH and OpenSSL. The SDK is not
-bundled. See the [CGI fixture](nexus27/README.md) to build imagesearch
+Use Python 3.12, Git, Kubo on PATH and OpenSSL. Follow the
+[SDK installation instructions](nexus27/README.md) in a fresh environment.
+The standalone public receipt SDK is separately licensed under NBEP 3.1.
+The original v3 adapter remains available for existing archives.
+See the [CGI fixture](nexus27/README.md) to build imagesearch
 with ImageMagick 6. From this examples directory, use a fresh private
 directory for each demonstration. Set CGI to the executable path.
 
@@ -91,7 +93,7 @@ for garbage collection.
    user-selected Context Cube cell (x and y from 0 through 48, face from
    0 through 5).
 2. [Nexus-27](nexus27/README.md) signs the cell and location digest and
-   stores the v3 bundle in SQLite. [Kubo](ipfs/README.md) pins the digits
+   stores the signed bundle in SQLite. [Kubo](ipfs/README.md) pins the digits
    as a single raw block. The stores have independent commit boundaries.
 3. Before emitting a receipt, ingest runs the same checks as restore.
    Restore decodes the points, derives the CID, and compares the complete

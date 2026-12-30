@@ -43,7 +43,7 @@ with urlopen(request, timeout=15) as response:
 ## Run the local example
 
 Use the [pipeline prerequisites](../README.md), including the external
-CASSIOPIA/3.0 Python SDK, cryptography and Kubo, plus Go. Tested with
+Babelia Receipts SDK, cryptography and Kubo, plus Go. Tested with
 Python 3.12 and Kubo 0.32.1. From this directory on Linux or macOS:
 
 ```sh
@@ -90,7 +90,7 @@ The read-only API exposes `/health`, `/api/corpus` and
 The resolver returns metadata and checks content integrity before
 returning a match. It never executes instructions from an address.
 
-CAS uses SHA-256 of the stored v3 bundle text or exact JSONL row without
+CAS uses SHA-256 of the stored signed bundle text or exact JSONL row without
 the line ending. Each state digest hashes an RFC 8785 array with domain
 `sac-demo-v1` and the state definition. For invariant rows this includes
 the collection name and parsed record. Fixture numbers are integers.

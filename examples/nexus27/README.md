@@ -3,10 +3,29 @@
 This optional Python example reads the hidden location field from a saved
 UTF-8 imagesearch.cpp response. The CGI and generator require no changes.
 
-Use a trusted copy of the standalone CASSIOPIA/3.0 Python reference SDK
-with CassiopiaEngineV3 and its dependencies (including cryptography).
-The SDK is external and is not bundled here. From this directory with
-Python 3.12 and the SDK installed, run the following in a POSIX shell.
+Install the standalone [Babelia Receipts 1.0.0](https://github.com/thealanphipps-del/babelia-receipts/releases/tag/v1.0.0)
+SDK using Python 3.12 and Git in a fresh virtual environment. It is a
+separate source-available dependency under
+[NBEP 3.1](https://github.com/thealanphipps-del/babelia-receipts/blob/v1.0.0/LICENSE).
+Review those terms before use. The upstream generator is unchanged.
+
+```sh
+python -m pip install "git+https://github.com/thealanphipps-del/babelia-receipts.git@9567f61c7260ce88fe22ea6497dab3ab3e351cad"
+export BABEL_RECEIPT_BACKEND=public
+```
+
+The public profile signs the decimal bytes, digest, counter and optional
+cell using Ed25519 and RFC 8785 JSON. It supports the complete example
+pipeline. It does not implement CASSIOPIA/3.0 graph or wire semantics.
+
+Existing users with a trusted CASSIOPIA/3.0 installation can set
+`BABEL_RECEIPT_BACKEND=v3` to use the original adapter. When unset, the
+example keeps v3 if cassiopia is installed and otherwise uses the public
+profile. Use the same backend for writing and reading. The archive
+formats differ. Keep separate databases and signing keys for each.
+Verification errors never trigger automatic format switching.
+
+From this directory, run the following in a POSIX shell.
 
 ```sh
 python -m unittest
@@ -18,7 +37,7 @@ The first pipeline prints 123. Decimal digits stay as bytes so even very
 large locations avoid integer conversion. Validation checks syntax only.
 Use trusted local responses since the parser reads the whole file.
 
-The Semantic Invariant Orbit graph links a request to its location.
+With v3, the Semantic Invariant Orbit graph links a request to its location.
 The request records the SHA-256 digest of the digits in RFC 8785 JSON.
 The Constitutional Autonomous State check compares stored bytes with
 the input before signing. The Prompt Instruction Address v3 bundle
@@ -59,7 +78,7 @@ python archive.py locations.db 48 48 5 get public.pem "$digest" > location.txt
 This example defines a local five-field SQLite index over x and y (0–48),
 face (0–5), SHA-256 of the digits and SHA-256 of the raw public key.
 The signed request binds the coordinates and digest. The database stores
-canonical v3 bundles, never private keys. Inserts reserve an increasing
+canonical signed bundles, never private keys. Inserts reserve an increasing
 counter inside a transaction. Duplicate addresses fail. Keep one database
 per signing identity and avoid counter reuse after restoring backups.
 Reads require an independently trusted public key and check the signed

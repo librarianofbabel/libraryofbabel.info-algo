@@ -12,9 +12,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 if __package__:
-    from .babel_location import Engine, authorization, cas, extract, jcs_dumps, round_trip
+    from .babel_location import extract, round_trip, verify
 else:
-    from babel_location import Engine, authorization, cas, extract, jcs_dumps, round_trip
+    from babel_location import extract, round_trip, verify
 
 
 def address(cell, digest, public):
@@ -41,7 +41,7 @@ def put(path, cell, html, key):
         seq = db.execute("""INSERT INTO locations(x,y,face,digest,signer,bundle)
                             VALUES (?,?,?,?,?,'')""", fields).lastrowid
         _, bundle, _, _ = round_trip(html, key=key, cell=list(cell), counter=seq)
-        db.execute("UPDATE locations SET bundle=? WHERE seq=?", (bundle.to_jcs_json(), seq))
+        db.execute("UPDATE locations SET bundle=? WHERE seq=?", (bundle, seq))
     return digest
 
 
@@ -54,14 +54,8 @@ def get(path, cell, digest, public):
                          fields).fetchone()
     if row is None:
         raise KeyError("unknown location")
-    bundle = cas.CassiopiaHydrationBundleV3.from_jcs_json(row[0])
-    state, _ = Engine.verify_bundle(bundle, authorization(public), cas.CausalReplayGuard(),
-                                    min_protocol_version=3)
-    digits = state.subgraph["location"].content_bytes
-    expected = jcs_dumps({"cell": list(cell), "format": "babelia-decimal-v1",
-                          "sha256": digest}).encode()
-    if (state.subgraph["request"].content_bytes != expected
-            or hashlib.sha256(digits).hexdigest() != digest):
+    digits = verify(row[0], public, cell)
+    if hashlib.sha256(digits).hexdigest() != digest:
         raise ValueError("archive address mismatch")
     return digits
 
