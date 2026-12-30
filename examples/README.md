@@ -130,6 +130,8 @@ BABEL_LIVE_CGI="$work/result.html" python3 -m unittest -v test_live
 
 ## Explore content and state addresses
 
+[Try the public read-only demo on Apex1](https://pqr.info/babel5d/).
+
 The [Silk Road routing example](srrp/README.md) compares independently
 signed reconstructions in a read-only dashboard. See the [Apex1 validation
 report](srrp/VALIDATION.md) for deployment results.

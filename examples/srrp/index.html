@@ -38,7 +38,7 @@ async function run(){
  if(!r.ok&&r.status!==409)throw Error(data.status)
  el('result').textContent=r.status===409?'One content hash · Two roles':data.records.length===2?'One state · Two origins':'One matching record'
  el('target').textContent=data.target||'Select SAC or lineage to choose the current role.'
- el('hop').textContent='SRRP → '+data.next_hop+' · '+data.status
+ el('hop').textContent=r.status===409?'AMBIGUOUS / No route selected':'SRRP → '+data.next_hop+' · '+data.status
  for(const v of data.records){
  const a=document.createElement('article')
  const title=document.createElement('strong');title.textContent=v.kind+' / '+v.label+' · '+v.bytes.toLocaleString()+' bytes';a.append(title)

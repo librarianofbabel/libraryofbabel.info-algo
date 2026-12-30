@@ -3,8 +3,9 @@
 On 2026-12-30 UTC the private Apex1 deployment was checked from TED.
 The persistent example runs in a non-root Docker container with a
 read-only corpus mount, a persistent offline Kubo volume, a health
-check and an unless-stopped restart policy. Its dashboard is restricted
-to the private network. It is not a public IPFS gateway. The [public
+check and an unless-stopped restart policy. The original dashboard stays on the private network.
+A [separate public service](https://pqr.info/babel5d/) on Apex1 uses
+the generated example index described below. It is not a public IPFS gateway. The [public
 IPFS transfer](../PUBLIC-IPFS.md#cross-isp-validation) was a separate test.
 
 The deployed adapter uses the Go SRRP mesh engine to select two logical
@@ -48,3 +49,12 @@ Five integration tests passed. With the black-image CGI response the
 local server reproduced 961,760 digits and 25,310 points. Its 28 lookups
 and two misses passed before and after restart with an unchanged local
 fingerprint. Independent initializations produce different lineages.
+
+## Public endpoint
+
+The HTTPS service accepts GET and HEAD. Tests of content, state,
+lineage and route resolution returned the expected records. Ambiguous
+content returned 409, unknown addresses returned 404, and POST, PUT,
+PATCH and DELETE to the resolver returned 405. The public index matched
+the exported fixture after redeployment. The service resolves routes
+at request time. Signature and offline IPFS checks ran at export time.

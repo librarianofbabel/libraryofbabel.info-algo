@@ -4,6 +4,18 @@ The optional dashboard lets you compare two questions about a Babelia
 location. Which signed bundle do these bytes identify? Which signed
 bundles reconstructed the same location in the same cube cell?
 
+## Try the live demo
+
+[Open the read-only Apex1 dashboard](https://pqr.info/babel5d/).
+Select **CAS** to see one signed bundle and **SAC** to see both origins.
+For a content hash shared across two roles, select **roots** and then **CAS**.
+
+The public service routes requests against a fixed, verified example index.
+It uses generated invariants and two fresh signatures over the black-image
+fixture. The [public index](https://pqr.info/babel5d/api/corpus) contains
+metadata only. It does not expose the private snapshot, accept uploads or
+run signing jobs. For live local verification, run the example below.
+
 ## Run the public example
 
 Use the [pipeline prerequisites](../README.md), including the external
