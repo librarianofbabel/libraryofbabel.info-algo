@@ -1,0 +1,53 @@
+"""Store canonical Babelia decimal digits as a pinned IPFS raw block."""
+import argparse
+import base64
+import hashlib
+import subprocess
+import sys
+
+LIMIT = 1 << 20
+
+
+def cid_for(data):
+    if not data.isdigit() or len(data) > LIMIT or data.startswith(b"0") and len(data) > 1:
+        raise ValueError("expected 1–1048576 canonical decimal bytes without a newline")
+    # CIDv1, raw codec, sha2-256, 32-byte digest. Each varint fits one byte.
+    payload = bytes([1, 0x55, 0x12, 32]) + hashlib.sha256(data).digest()
+    return "b" + base64.b32encode(payload).decode("ascii").lower().rstrip("=")
+
+
+def kubo(*args, data=b""):
+    return subprocess.run(["ipfs", "--offline", "block", *args], input=data,
+                          stdout=subprocess.PIPE, check=True, timeout=60).stdout
+
+
+def put(data):
+    expected = cid_for(data)
+    actual = kubo("put", "--cid-codec=raw", "--mhtype=sha2-256", "--pin",
+                  data=data).decode("ascii").strip()
+    if actual != expected:
+        raise ValueError("unexpected CID from Kubo")
+    return actual
+
+
+def get(cid):
+    if len(cid) != 59 or not cid.startswith("bafkrei") or not cid.isalnum():
+        raise ValueError("expected a base32 raw SHA-256 CIDv1")
+    data = kubo("get", cid)
+    if cid_for(data) != cid:
+        raise ValueError("location does not match requested CID")
+    return data
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("put")
+    commands.add_parser("cid")
+    commands.add_parser("get").add_argument("cid")
+    args = parser.parse_args()
+    if args.command == "get":
+        sys.stdout.buffer.write(get(args.cid))
+    else:
+        data = sys.stdin.buffer.read(LIMIT + 1)
+        print(put(data) if args.command == "put" else cid_for(data))
