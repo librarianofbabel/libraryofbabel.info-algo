@@ -36,10 +36,20 @@ def extract(html):
     return value.encode("ascii")
 
 
-def round_trip(html):
+def authorization(public_key):
+    policy = cas.KeyAuthorizationPolicy()
+    policy.grant_key("local", public_key, ["babelia"], ["lookup"],
+                     min_protocol_version=3, allowed_algs=["ed25519"])
+    return policy
+
+
+def round_trip(html, *, key=None, cell=None, counter=1):
+    if key is None:
+        key = Ed25519PrivateKey.generate()
     digits = extract(html)
     location = Node.new_bin("location", "observation", [], digits)
     root = Node.new_utf8("request", "invariant", ["location"], jcs_dumps({
+        "cell": cell,
         "format": "babelia-decimal-v1",
         "sha256": hashlib.sha256(digits).hexdigest(),
     }))
@@ -48,14 +58,11 @@ def round_trip(html):
     seeds = ("request",)
     state = cas.PromptStateV3(pcid, seeds, seeds, (), "lookup", "babelia",
                               "closure", store.expand_closure(pcid, seeds))
-    key = Ed25519PrivateKey.generate()
-    policy = cas.KeyAuthorizationPolicy()
-    policy.grant_key("local", key.public_key(), ["babelia"], ["lookup"],
-                     min_protocol_version=3, allowed_algs=["ed25519"])
+    policy = authorization(key.public_key())
     if state.subgraph["location"].content_bytes != digits:
         raise ValueError("location changed before signing")
     wire, _ = Engine.seal_v3(state, store, policy, [10000], True, "nexus27",
-                             1, 1, "local", key)
+                             counter, counter, "local", key)
     bundle = Engine.export_bundle_v3(wire, store)
     guard = cas.CausalReplayGuard()
     verified, _ = Engine.verify_bundle(bundle, policy, guard, min_protocol_version=3)

@@ -25,7 +25,43 @@ the input before signing. The Prompt Instruction Address v3 bundle
 is verified under a local key restricted to the babelia lookup task.
 Output comes from the verified graph.
 
-Each invocation creates a fresh Ed25519 key and in-memory replay guard.
+Each standalone babel_location.py invocation creates a fresh Ed25519 key and in-memory replay guard.
 Replay protection lasts only for that guard. This demonstrates local
 byte preservation. It cannot authenticate the CGI response, establish
 image ownership, or prove that a location maps to a particular image.
+
+## Local CGI and persistent archive
+
+Build the upstream CGI with the dependencies in the repository README.
+For example on Linux with ImageMagick 6, run from this directory.
+
+```sh
+g++ -std=c++17 -include list ../../imagesearch.cpp $(pkg-config --cflags --libs Magick++) -lgmp -lcgicc -pthread -o /tmp/imagesearch
+python cgi_fixture.py /tmp/imagesearch > result.html
+```
+
+The fixture executes the binary with a multipart POST containing a generated
+640 by 416 black PPM, landscape stretch and frame 1. It checks CGI headers.
+No HTTP server or external upload is involved.
+
+Use a dedicated private directory outside the checkout for the following
+files. Run the example with absolute paths to archive.py and result.html
+if necessary. Generate the key once and protect the unencrypted private PEM.
+
+```sh
+umask 077
+openssl genpkey -algorithm Ed25519 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+digest=$(python archive.py locations.db 48 48 5 put private.pem < result.html)
+python archive.py locations.db 48 48 5 get public.pem "$digest" > location.txt
+```
+
+This example defines a local five-field SQLite index over x and y (0–48),
+face (0–5), SHA-256 of the digits and SHA-256 of the raw public key.
+The signed request binds the coordinates and digest. The database stores
+canonical v3 bundles, never private keys. Inserts reserve an increasing
+counter inside a transaction. Duplicate addresses fail. Keep one database
+per signing identity and avoid counter reuse after restoring backups.
+Reads require an independently trusted public key and check the signed
+address on every retrieval. Repeated reads are intentional. This archive
+does not detect database rollback or synchronize with a remote cube.
