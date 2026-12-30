@@ -16,7 +16,31 @@ fixture. The [public index](https://pqr.info/babel5d/api/corpus) contains
 metadata only. It does not expose the private snapshot, accept uploads or
 run signing jobs. For live local verification, run the example below.
 
-## Run the public example
+## Verify the public API with Python
+
+From this directory run `python3 -B verify.py --public` with the Python
+standard library. No local server, SDK or IPFS installation is required
+for this mode. It checks the public index, route encodings, representative
+lookups across all collections, ambiguous content, misses and read-only
+method enforcement. The method checks send empty requests to the demo
+resolver and require HTTP 405. The index must remain unchanged.
+
+Cloudflare returned HTTP 403 with error 1010 for the default Python 3.12
+urllib identifier during testing. The verifier identifies itself with an
+application-specific User-Agent. Keep HTTPS certificate checks enabled.
+For a single request, use an identifier for your application, for example:
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+request = Request("https://pqr.info/babel5d/health",
+                  headers={"User-Agent": "Babel5D-Example/1.0"})
+with urlopen(request, timeout=15) as response:
+    print(json.load(response))
+```
+
+## Run the local example
 
 Use the [pipeline prerequisites](../README.md), including the external
 CASSIOPIA/3.0 Python SDK, cryptography and Kubo, plus Go. Tested with

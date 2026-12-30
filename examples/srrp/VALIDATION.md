@@ -58,3 +58,15 @@ content returned 409, unknown addresses returned 404, and POST, PUT,
 PATCH and DELETE to the resolver returned 405. The public index matched
 the exported fixture after redeployment. The service resolves routes
 at request time. Signature and offline IPFS checks ran at export time.
+
+### Python verification on 2026-12-30 UTC
+
+The standard-library verifier identified itself as Babel5D-Validator/1.0.
+It checked 921 route encodings against the state digests, 920 distinct
+states, 36 distinct resolver keys including all 11 ambiguous hashes,
+two missing keys, HEAD and four rejected write methods. The index
+matched before and after the requests. The same lookup checks passed
+on the local full-size fixture before and after restarting the server.
+
+This validates the published metadata and routing behavior. The public
+endpoint does not provide private bundles for signature revalidation.
