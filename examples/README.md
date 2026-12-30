@@ -127,3 +127,9 @@ does not use public gateways or test public network reachability.
 ```sh
 BABEL_LIVE_CGI="$work/result.html" python3 -m unittest -v test_live
 ```
+
+## Explore content and state addresses
+
+The [Silk Road routing example](srrp/README.md) compares independently
+signed reconstructions in a read-only dashboard. See the [Apex1 validation
+report](srrp/VALIDATION.md) for deployment results.

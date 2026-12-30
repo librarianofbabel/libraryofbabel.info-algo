@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Silk Road · 5D corpus</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101c21;color:#edf5ed;font:16px/1.5 system-ui}main{max-width:1040px;margin:auto;padding:36px 5%}small,code,header{font:13px/1.5 monospace;letter-spacing:.04em;color:#89dfcd}header{border-bottom:1px solid #48605d;padding-bottom:16px}h1{font-size:clamp(30px,5vw,54px);line-height:1.05;margin-bottom:10px}p{color:#bbcac9}section{border:1px solid #405554;border-radius:12px;padding:22px;margin:22px 0}code{display:block;overflow-wrap:anywhere;color:#f9cb8f}button,select,input{font:inherit;color:inherit;border:1px solid #5c7672;background:#182e34;border-radius:7px;padding:9px;margin:4px 3px 4px 0;max-width:100%}button{cursor:pointer}button:hover,button.on{color:#102527;background:#8ce3cc}input{width:100%}article{padding:15px 0;border-top:1px solid #405554}strong{color:#fff}#counts{font-size:18px}a{color:#89dfcd}
+</style><main><header>SRRP DEMO  /　 SILK ROAD ROUTING PROTOCOL　 /　 READ ONLY</header>
+<h1>One state, two signed histories</h1>
+<p>Compare two independently signed reconstructions of the same Babelia location. Inspect a single content address or recover both histories through their shared state.</p>
+<div id="counts">Checking the corpus…</div>
+<section><small>01　 /　 SELECT A RECORD</small><p id="groups"></p>
+<input id="filter" placeholder="Filter by invariant ID, digest or source" aria-label="Filter corpus">
+<select id="entries" aria-label="Corpus record"></select>
+<p id="cell"></p>
+<button id="cas">CAS · Exact content</button><button id="sac">SAC · Equivalent state</button><button id="lineage">Lineage · One origin</button>
+</section>
+<section aria-live="polite"><small>02　 /　 LIVE ROUTE</small><h2 id="result"></h2><code id="target"></code><p id="hop"></p><div id="records"></div></section>
+<section><small>03　 /　 VERIFIED AT STARTUP</small><p id="evidence"></p><code id="cid"></code><p>Combined corpus fingerprint</p><code id="root"></code></section>
+<p>SRRP selects the local store from the first 27 characters of the 81-character address. This example uses a local base-27 mapping. The state of an invariant is its canonical record within its collection. The state of a Babel reconstruction binds the verified digits and cube cell. The digest alone grants no write authority.</p>
+<a href="/api/corpus">Read the corpus index as JSON</a></main>
+<script>
+const el=id=>document.getElementById(id)
+let all,group='signed',mode='sac',seq=0
+function select(){
+ const q=el('filter').value.toLowerCase(),box=el('entries')
+ box.replaceChildren()
+ all.forEach((e,i)=>{if(e.kind===group&&[e.label,e.cas,e.sac,e.lineage].join(' ').toLowerCase().includes(q))box.add(new Option(e.label+' · '+e.cas.slice(0,12),i))})
+ run()
+}
+async function run(){
+ const id=++seq,e=all[el('entries').value]
+ for(const name of ['cas','sac','lineage'])el(name).classList.toggle('on',mode===name)
+ for(const name of ['records','cell','target','hop'])el(name).replaceChildren()
+ el('result').textContent=e?'Resolving…':'No matching record'
+ if(!e)return
+ el('cell').textContent=e.cell?'Cube cell '+e.cell.join(' / '):'Manifest-verified record'
+ try{
+ const r=await fetch('/api/resolve/'+e[mode]),data=await r.json()
+ if(id!==seq)return
+ if(!r.ok&&r.status!==409)throw Error(data.status)
+ el('result').textContent=r.status===409?'One content hash · Two roles':data.records.length===2?'One state · Two origins':'One matching record'
+ el('target').textContent=data.target||'Select SAC or lineage to choose the current role.'
+ el('hop').textContent='SRRP → '+data.next_hop+' · '+data.status
+ for(const v of data.records){
+ const a=document.createElement('article')
+ const title=document.createElement('strong');title.textContent=v.kind+' / '+v.label+' · '+v.bytes.toLocaleString()+' bytes';a.append(title)
+ for(const k of ['cas','sac','lineage']){const c=document.createElement('code');c.textContent=k.toUpperCase()+'  '+v[k];a.append(c)}
+ el('records').append(a)
+ }
+ }catch(err){if(id===seq)el('result').textContent=err.message}
+}
+fetch('/api/corpus').then(r=>r.json()).then(d=>{
+ all=d.entries
+ el('counts').textContent=d.records+' records  /  '+d.states+' states  /  2 routing destinations'
+ el('evidence').textContent=d.digits.toLocaleString()+' decimal digits · '+d.points.toLocaleString()+' ordered 5D points · 2 signatures · offline IPFS pin'
+ el('cid').textContent=d.cid;el('root').textContent=d.corpus
+ for(const k of ['signed','roots','trunks','leaves','buoys','cic_edges']){
+ const b=document.createElement('button');b.textContent=k.replace('_',' ')+' '+d.counts[k]
+ b.onclick=()=>{group=k;el('filter').value='';select()};el('groups').append(b)
+ }
+ for(const k of ['cas','sac','lineage'])el(k).onclick=()=>{mode=k;run()}
+ el('filter').oninput=select;el('entries').onchange=run;select()
+}).catch(()=>el('counts').textContent='Corpus unavailable')
+</script></html>
